@@ -4,6 +4,7 @@
 #include "freertos/FreeRTOS.h"
 
 #include "driver/spi_master.h"
+#include "driver/i2c_master.h"
 #include "driver/gpio.h"
 #include "rom/ets_sys.h"
 #include "esp_err.h"
@@ -20,6 +21,11 @@ static spi_transaction_t transaction;
 static spi_device_interface_config_t spi_device_config;
 
 static uint8_t spi_sendbuf;
+
+static i2c_master_bus_handle_t bus_handle;
+static i2c_master_bus_config_t i2c_mst_config;
+static i2c_device_config_t i2c_dev_cfg;
+static i2c_master_dev_handle_t i2c_dev_handle;
 
 
 //init spi device
@@ -59,6 +65,26 @@ void hal_init(){
 
     ESP_LOGI(TAG, "Adding SPI Device");
     ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &spi_device_config, &spi_handle));
+
+    ESP_LOGI(TAG, "Initializing I2C");
+    i2c_mst_config = (i2c_master_bus_config_t){
+        .clk_source = I2C_CLK_SRC_DEFAULT,
+        .i2c_port = I2C_NUM_0,
+        .scl_io_num = IMU_SCL,
+        .sda_io_num = IMU_SDA,
+        .glitch_ignore_cnt = 7,
+        .flags.enable_internal_pullup = true,
+    };
+
+    i2c_new_master_bus(&i2c_mst_config, &bus_handle);
+
+    i2c_dev_cfg = (i2c_device_config_t){
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+        .device_address = 0x68,
+        .scl_speed_hz = 100000,
+    };
+
+    i2c_master_bus_add_device(bus_handle, &i2c_dev_cfg, &i2c_dev_handle);
 
     ESP_LOGI(TAG, "Initializing GPIO Pins");
     
@@ -106,6 +132,31 @@ void hal_spi_send_byte(uint8_t byte){
     spi_device_transmit(spi_handle, &transaction);
 }
 
+// send an buffer to i2c device (imu) no timeout
+void hal_i2c_write(uint8_t *buf, uint16_t size){
+    i2c_master_transmit(i2c_dev_handle, buf, size, -1);
+}
+
+void hal_i2c_mem_write(uint8_t mem_addr, uint8_t *buf, uint16_t size){
+    i2c_master_transmit_multi_buffer_info_t mem_write_buffer[2] = {
+        {.write_buffer = &mem_addr, .buffer_size = 1},
+        {.write_buffer = buf, .buffer_size = size}
+    };
+    i2c_master_multi_buffer_transmit(i2c_dev_handle, mem_write_buffer, 2, -1);
+}
+
+//recieve from i2c device (imu) no timeout
+void hal_i2c_read(uint8_t *buf, uint16_t size){
+    i2c_master_receive(i2c_dev_handle, buf, size, -1 );
+}
+
+// read from memmory address on i2c device (imu). 8 bit addresses are assumed
+void hal_i2c_mem_read(uint8_t mem_addr, uint8_t *buf, uint16_t size){
+    i2c_master_transmit_receive(i2c_dev_handle, &mem_addr, 1, buf, size, -1);
+}
+
+//read from memory
+
 void hal_delay_us(uint32_t us){
     ets_delay_us(us);
 }
@@ -114,7 +165,7 @@ void hal_delay_ms(uint32_t ms){
     vTaskDelay(pdMS_TO_TICKS(ms));
 }
 
-uint64_t hal_get_time_ms(){
+uint32_t hal_get_time_ms(){
 
-    return esp_timer_get_time() / 1000;
+    return (uint32_t)(esp_timer_get_time() / 1000);
 }

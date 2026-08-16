@@ -9,9 +9,9 @@
 #define BUT_2_PIN 20
 
 // Matrix pins 
-#define MOSI_PIN 7 // SPI
-#define SCLK_PIN 8 // SPI
-#define CS_PIN   9 // GPIO OUT
+#define MOSI_PIN 16 // SPI
+#define SCLK_PIN 17 // SPI
+#define CS_PIN   18 // GPIO OUT
 
 #define IMU_SCL 33
 #define IMU_SDA 32

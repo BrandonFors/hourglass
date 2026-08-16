@@ -14,7 +14,7 @@ void hal_init();
 //General
 void hal_delay_us(uint32_t us);
 void hal_delay_ms(uint32_t ms);
-uint64_t hal_get_time_ms();
+uint32_t hal_get_time_ms();
 
 //GPIO
 void hal_gpio_set(uint8_t pin, hal_gpio_out_t output);
@@ -23,5 +23,11 @@ void hal_gpio_register_callback(uint8_t pin, void *callback, void *args);
 
 //SPI
 void hal_spi_send_byte(uint8_t byte);
+
+//I2C
+void hal_i2c_write(uint8_t *buf, uint16_t size);
+void hal_i2c_mem_write(uint8_t mem_addr, uint8_t *buf, uint16_t size);
+void hal_i2c_read(uint8_t *buf, uint16_t size);
+void hal_i2c_mem_read(uint8_t mem_addr, uint8_t *buf, uint16_t size);
 
 #endif /* HAL_H */
