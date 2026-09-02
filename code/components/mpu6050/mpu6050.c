@@ -49,7 +49,25 @@
 // Setup MPU6050
 #define MPU6050_ADDR 0xD0
 const uint16_t i2c_timeout = 100;
-const double Accel_Z_corrector = 14418.0;
+
+// Readings are 16 bit precision
+// figure out how to divide raw value by considering range and 16 bits of precision
+// Gyro with FS_SEL=0 (+-2g) use 131.0
+// Accel with AFS_SEL=0 (+-250deg) use 16384.0
+
+//gives rad/s
+#define RAW_GYRO_DIVISOR 7509.872412f
+//gives m/s^2
+#define RAW_ACCEL_DIVISOR 1670.132518f
+
+#define GYR_X_OFF -0.025f
+#define GYR_Y_OFF -0.023f
+#define GYR_Z_OFF  0.010f
+
+#define ACC_X_OFF  0.0f
+#define ACC_Y_OFF  0.0f
+#define ACC_Z_OFF -1.4f
+
 
 uint32_t timer;
 
@@ -109,14 +127,14 @@ void MPU6050_Read_Accel(MPU6050_t *DataStruct)
     DataStruct->Accel_Y_RAW = (int16_t)(Rec_Data[2] << 8 | Rec_Data[3]);
     DataStruct->Accel_Z_RAW = (int16_t)(Rec_Data[4] << 8 | Rec_Data[5]);
 
-    /*** convert the RAW values into acceleration in 'g'
+    /*** convert the RAW values into acceleration in 'm/s^2'
          we have to divide according to the Full scale value set in FS_SEL
-         I have configured FS_SEL = 0. So I am dividing by 16384.0
+         I have configured FS_SEL = 0. So I am dividing by 1670.132518f
          for more details check ACCEL_CONFIG Register              ****/
 
-    DataStruct->Ax = DataStruct->Accel_X_RAW / 16384.0;
-    DataStruct->Ay = DataStruct->Accel_Y_RAW / 16384.0;
-    DataStruct->Az = DataStruct->Accel_Z_RAW / Accel_Z_corrector;
+    DataStruct->Ax = DataStruct->Accel_X_RAW / RAW_ACCEL_DIVISOR + ACC_X_OFF;
+    DataStruct->Ay = DataStruct->Accel_Y_RAW / RAW_ACCEL_DIVISOR + ACC_Y_OFF;
+    DataStruct->Az = DataStruct->Accel_Z_RAW / RAW_ACCEL_DIVISOR + ACC_Z_OFF;
 }
 
 void MPU6050_Read_Gyro(MPU6050_t *DataStruct)
@@ -131,14 +149,14 @@ void MPU6050_Read_Gyro(MPU6050_t *DataStruct)
     DataStruct->Gyro_Y_RAW = (int16_t)(Rec_Data[2] << 8 | Rec_Data[3]);
     DataStruct->Gyro_Z_RAW = (int16_t)(Rec_Data[4] << 8 | Rec_Data[5]);
 
-    /*** convert the RAW values into dps (�/s)
+    /*** convert the RAW values into rps (rad/s)
          we have to divide according to the Full scale value set in FS_SEL
-         I have configured FS_SEL = 0. So I am dividing by 131.0
+         I have configured FS_SEL = 0. So I am dividing by 7509.872412f
          for more details check GYRO_CONFIG Register              ****/
 
-    DataStruct->Gx = DataStruct->Gyro_X_RAW / 131.0;
-    DataStruct->Gy = DataStruct->Gyro_Y_RAW / 131.0;
-    DataStruct->Gz = DataStruct->Gyro_Z_RAW / 131.0;
+    DataStruct->Gx = DataStruct->Gyro_X_RAW / RAW_GYRO_DIVISOR + GYR_X_OFF;
+    DataStruct->Gy = DataStruct->Gyro_Y_RAW / RAW_GYRO_DIVISOR + GYR_Y_OFF;
+    DataStruct->Gz = DataStruct->Gyro_Z_RAW / RAW_GYRO_DIVISOR + GYR_Z_OFF;
 }
 
 void MPU6050_Read_Temp(MPU6050_t *DataStruct)
@@ -171,13 +189,13 @@ void MPU6050_Read_All(MPU6050_t *DataStruct)
     DataStruct->Gyro_Y_RAW = (int16_t)(Rec_Data[10] << 8 | Rec_Data[11]);
     DataStruct->Gyro_Z_RAW = (int16_t)(Rec_Data[12] << 8 | Rec_Data[13]);
 
-    DataStruct->Ax = DataStruct->Accel_X_RAW / 16384.0;
-    DataStruct->Ay = DataStruct->Accel_Y_RAW / 16384.0;
-    DataStruct->Az = DataStruct->Accel_Z_RAW / Accel_Z_corrector;
+    DataStruct->Ax = DataStruct->Accel_X_RAW / RAW_GYRO_DIVISOR;
+    DataStruct->Ay = DataStruct->Accel_Y_RAW / RAW_GYRO_DIVISOR;
+    DataStruct->Az = DataStruct->Accel_Z_RAW / RAW_ACCEL_DIVISOR;
     DataStruct->Temperature = (float)((int16_t)temp / (float)340.0 + (float)36.53);
-    DataStruct->Gx = DataStruct->Gyro_X_RAW / 131.0;
-    DataStruct->Gy = DataStruct->Gyro_Y_RAW / 131.0;
-    DataStruct->Gz = DataStruct->Gyro_Z_RAW / 131.0;
+    DataStruct->Gx = DataStruct->Gyro_X_RAW / RAW_GYRO_DIVISOR;
+    DataStruct->Gy = DataStruct->Gyro_Y_RAW / RAW_GYRO_DIVISOR;
+    DataStruct->Gz = DataStruct->Gyro_Z_RAW / RAW_GYRO_DIVISOR;
 
     // Kalman angle solve
     double dt = (double)(hal_get_time_ms() - timer) / 1000;
