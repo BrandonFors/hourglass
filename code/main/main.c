@@ -13,14 +13,14 @@
 
 #define COMP_ALPHA 0.5f
 
-#define T_BOTH_MS 10
+#define T_BOTH_MS 10.0f
 
 #define KALMAN_P_INIT 0.1f
 #define KALMAN_Q 0.001f
 #define KALMAN_R 0.011f
 
-#define T_GYRO_MS 10
-#define T_ACC_MS 10
+#define T_GYRO_MS 10.0f
+#define T_ACC_MS 100.0f
 
 
 MPU6050_t imu_data = {0};
@@ -51,20 +51,29 @@ void run_ext_kalman_pitch_roll(){
             //get unfiltered readings in rad/s
             MPU6050_Read_Gyro(&imu_data);
             //feed readings through low pass filter
-            gyro_data[0] = low_pass_step(&Gx_filter, imu_data.Gx);
-            gyro_data[1] = low_pass_step(&Gy_filter, imu_data.Gy);
-            gyro_data[2] = low_pass_step(&Gz_filter, imu_data.Gz);
+            // readings are translated to NED conventions as the MPU6050 adopts ENU
+            // You can use the right hand rule to intuitively get these translations
+            // the right hand "screw" rule is upheld/used
+            // note that another valid translation is this config but with the first two lines also negated
+            // same transformation is applied to the accelerometer readings aswell
+            gyro_data[0] = low_pass_step(&Gy_filter, imu_data.Gy);
+            gyro_data[1] = low_pass_step(&Gx_filter, imu_data.Gx);
+            gyro_data[2] = -low_pass_step(&Gz_filter, imu_data.Gz);
             kalman_pitch_roll_predict(&kalman_pitch_roll, gyro_data, T_GYRO_MS/1000);
             // printf("%f, %f, %f\n\r", imu_data.Gx, imu_data.Gy, imu_data.Gz);
             // printf("%f, %f, %f\n\r", gyro_data[0], gyro_data[1], gyro_data[2]);
+            // printf("Pitch: %f Roll: %f\n\r", kalman_pitch_roll.theta_rad, kalman_pitch_roll.phi_rad);
 
         }
         if(next_acc_read_ms <= hal_get_time_ms()){
             next_acc_read_ms = hal_get_time_ms() + T_ACC_MS;
             MPU6050_Read_Accel(&imu_data);
-            acc_data[0] = low_pass_step(&Ax_filter, imu_data.Ax);
-            acc_data[1] = low_pass_step(&Ay_filter, imu_data.Ay);
-            acc_data[2] = low_pass_step(&Az_filter, imu_data.Az);
+            // Again, these translations are used to convert to NED coordinates from ENU
+            // The covention here is that an axis will read -9.8 (1g) when pointing down to allign with what
+            // Not sure whether expecting -9.8 or 9.8 when an axis is pointed in the direction of gravity is convention
+            acc_data[0] = low_pass_step(&Ay_filter, imu_data.Ay);
+            acc_data[1] = low_pass_step(&Ax_filter, imu_data.Ax);
+            acc_data[2] = -low_pass_step(&Az_filter, imu_data.Az);
             kalman_pitch_roll_estimate(&kalman_pitch_roll, acc_data);
             // printf("%f, %f, %f\n\r", imu_data.Ax, imu_data.Ay, imu_data.Az);
             // printf("%f, %f, %f\n\r", acc_data[0], acc_data[1], acc_data[2]);
@@ -97,7 +106,7 @@ void run_comp_pitch_roll(){
             // printf("%f, %f, %f\n\r", acc_data[0], acc_data[1], acc_data[2]);
             // printf("%f, %f, %f\n\r", imu_data.Gx, imu_data.Gy, imu_data.Gz);
             // printf("%f, %f, %f\n\r", gyro_data[0], gyro_data[1], gyro_data[2]);
-            // printf("Pitch: %f Roll: %f\n\r", comp_pitch_roll.theta_rad, comp_pitch_roll.phi_rad);
+            printf("Pitch: %f Roll: %f\n\r", comp_pitch_roll.theta_rad, comp_pitch_roll.phi_rad);
 
         }
     }
@@ -119,6 +128,6 @@ void app_main(void)
 
 
 
-    run_comp_pitch_roll();
+    run_ext_kalman_pitch_roll();
 
 }
