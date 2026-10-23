@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include "hal.h"
 #include "mpu6050.h"
+#include "icm20948.h"
 #include "low_pass.h"
 #include "ext_kalman_pitch_roll.h"
 #include "comp_pitch_roll.h"
@@ -24,6 +25,9 @@
 
 
 MPU6050_t imu_data = {0};
+
+icm20948_t icm20948 = {0};
+
 float gyro_data[3] = {0};
 float acc_data[3] = {0};
 
@@ -47,7 +51,7 @@ void run_ext_kalman_pitch_roll(){
     while(1){
         if(next_gyro_read_ms <= hal_get_time_ms()){
             next_gyro_read_ms = hal_get_time_ms() + T_GYRO_MS;
-            
+
             //get unfiltered readings in rad/s
             MPU6050_Read_Gyro(&imu_data);
             //feed readings through low pass filter
@@ -90,7 +94,7 @@ void run_comp_pitch_roll(){
         while(1){
         if(next_read_ms <= hal_get_time_ms()){
             next_read_ms = hal_get_time_ms() + T_BOTH_MS;
-            
+
             //get unfiltered readings in rad/s
             MPU6050_Read_Gyro(&imu_data);
             //feed readings through low pass filter
@@ -115,8 +119,9 @@ void run_comp_pitch_roll(){
 void app_main(void)
 {
     hal_init();
+    icm20948_register(&icm20948, hal_spi_set_icm_cs, hal_spi_transmit, hal_spi_receive);
     hal_delay_ms(5000);
-    MPU6050_Init();
+    icm20948_init(&icm20948);
     // initialize low pass filters for imu data
     low_pass_init(&Gx_filter, LPF_GYRO_ALPHA);
     low_pass_init(&Gy_filter, LPF_GYRO_ALPHA);
@@ -126,8 +131,6 @@ void app_main(void)
     low_pass_init(&Ay_filter, LPF_ACC_ALPHA);
     low_pass_init(&Az_filter, LPF_ACC_ALPHA);
 
-
-
-    run_ext_kalman_pitch_roll();
+    while(1){}
 
 }

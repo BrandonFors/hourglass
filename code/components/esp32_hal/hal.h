@@ -22,7 +22,10 @@ uint8_t hal_gpio_read(uint8_t pin);
 void hal_gpio_register_callback(uint8_t pin, void *callback, void *args);
 
 //SPI
+void hal_spi_set_icm_cs(uint8_t val);
 void hal_spi_send_byte(uint8_t byte);
+void hal_spi_receive(uint8_t *data, uint16_t size);
+void hal_spi_transmit(uint8_t *data, uint16_t size);
 
 //I2C
 void hal_i2c_write(uint8_t *buf, uint16_t size);

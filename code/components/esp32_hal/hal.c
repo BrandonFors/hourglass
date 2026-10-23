@@ -17,10 +17,7 @@ static const char *TAG = "HAL";
 
 static spi_device_handle_t spi_handle;
 static spi_bus_config_t spi_config;
-static spi_transaction_t transaction;
 static spi_device_interface_config_t spi_device_config;
-
-static uint8_t spi_sendbuf;
 
 static i2c_master_bus_handle_t bus_handle;
 static i2c_master_bus_config_t i2c_mst_config;
@@ -29,7 +26,7 @@ static i2c_master_dev_handle_t i2c_dev_handle;
 
 
 //init spi device
-//spi write 
+//spi write
 //spi read
 
 
@@ -43,23 +40,17 @@ void hal_init(){
 
     spi_config = (spi_bus_config_t){ //configure for spi communcation for led row
         .mosi_io_num = MOSI_PIN,
-        .miso_io_num = -1,
-        .sclk_io_num = SCLK_PIN,
+        .miso_io_num = MISO_PIN,
+        .sclk_io_num = SCLK_PIN
     };
 
     spi_device_config = (spi_device_interface_config_t){
-        .clock_speed_hz = SPI_SPEED, // MAX clock speed is 20MHz
+        .clock_speed_hz = SPI_SPEED, // 1MHz
         .mode = 0,
-        .spics_io_num = -1, // handling CS manually (just connected to 5V on board)
+        .spics_io_num = -1, // handling CS manually
         .queue_size = 1,
     };
 
-    transaction = (spi_transaction_t){
-        .length = 8,
-        .tx_buffer = &spi_sendbuf,
-        .rx_buffer = NULL,
-    };
-    
     ESP_LOGI(TAG, "Initializing SPI Bus");
     ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &spi_config, SPI_DMA_CH_AUTO));
 
@@ -87,10 +78,14 @@ void hal_init(){
     i2c_master_bus_add_device(bus_handle, &i2c_dev_cfg, &i2c_dev_handle);
 
     ESP_LOGI(TAG, "Initializing GPIO Pins");
-    
+
     //configure spi related gpios
-    gpio_set_direction(CS_PIN, GPIO_MODE_OUTPUT);
-    //configure button 1 
+    gpio_set_direction(MATRIX_CS_PIN, GPIO_MODE_OUTPUT);
+    gpio_set_level(MATRIX_CS_PIN, 1);
+    gpio_set_direction(ICM_CS_PIN, GPIO_MODE_OUTPUT);
+    gpio_set_level(ICM_CS_PIN, 1);
+
+    //configure button 1
     gpio_reset_pin(BUT_1_PIN);
     gpio_set_direction(BUT_1_PIN, GPIO_MODE_INPUT);
 
@@ -98,7 +93,7 @@ void hal_init(){
     gpio_pulldown_dis(BUT_1_PIN);
 
     gpio_set_intr_type(BUT_1_PIN, GPIO_INTR_NEGEDGE);
-    
+
     //configure button 2
     gpio_reset_pin(BUT_2_PIN);
     gpio_set_direction(BUT_2_PIN, GPIO_MODE_INPUT);
@@ -128,8 +123,34 @@ uint8_t hal_gpio_read(uint8_t pin){
 
 // could add a multiple byte function later once everything works
 void hal_spi_send_byte(uint8_t byte){
-    spi_sendbuf = byte;
+    spi_transaction_t transaction = {
+        .length = 8,
+        .tx_buffer = &byte,
+        .rx_buffer = NULL,
+    };
     spi_device_transmit(spi_handle, &transaction);
+}
+
+void hal_spi_set_icm_cs(uint8_t val){
+    gpio_set_level(ICM_CS_PIN, val);
+}
+
+void hal_spi_transmit(uint8_t *data, uint16_t size){
+    spi_transaction_t transaction = {
+        .length = 8*size, //length in bits
+        .tx_buffer = data,
+        .rx_buffer = NULL,
+    };
+    spi_device_polling_transmit(spi_handle, &transaction);
+}
+
+void hal_spi_receive(uint8_t *data, uint16_t size){
+    spi_transaction_t transaction = {
+        .length = 8*size,
+        .tx_buffer = NULL,
+        .rx_buffer = data,
+    };
+    spi_device_polling_transmit(spi_handle, &transaction);
 }
 
 // send an buffer to i2c device (imu) no timeout
